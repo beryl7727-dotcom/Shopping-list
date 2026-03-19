@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fridge Stock Manager</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="/_sdk/data_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,500;0,9..40,700;1,9..40,400&amp;family=Fraunces:opsz,wght@9..144,600;9..144,800&amp;display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: 'DM Sans', sans-serif; margin: 0; }
+    .font-display { font-family: 'Fraunces', serif; }
+    .stock-bar { transition: width 0.5s ease; }
+    .item-card { transition: transform 0.2s ease, box-shadow 0.2s ease; }
+    .item-card:hover { transform: translateY(-2px); }
+    .tab-active { border-bottom: 3px solid; }
+    .fade-in { animation: fadeIn 0.35s ease both; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes pulse-glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.3); } 50% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); } }
+    .pulse-warn { animation: pulse-glow 2s ease infinite; }
+    .modal-backdrop { background: rgba(0,0,0,0.45); }
+    input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%; cursor: pointer; }
+    input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; cursor: pointer; border: none; }
+    .category-emoji { font-size: 1.4rem; }
+  </style>
+  <style>body { box-sizing: border-box; }</style>
+ </head>
+ <body class="h-full">
+  <div id="app" class="h-full w-full overflow-auto" style="background:#0f1a2e;"><!-- Header -->
+   <header class="px-4 pt-6 pb-4 sm:px-8" style="background: linear-gradient(135deg, #0f1a2e 0%, #1a2d4a 100%);">
+    <div class="max-w-4xl mx-auto">
+     <div class="flex items-center justify-between mb-1">
+      <h1 id="el-app-title" class="font-display text-2xl sm:text-3xl font-extrabold" style="color:#e8f0fe;">Fridge Stock Manager</h1><button id="btn-add-item" class="flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium transition-all" style="background:#3b82f6; color:#fff;" onmouseover="this.style.background='#2563eb'" onmouseout="this.style.background='#3b82f6'"> <i data-lucide="plus" style="width:16px;height:16px;"></i> Add Item </button>
+     </div>
+     <p id="el-summary" class="text-sm mt-1" style="color:#94a3b8;">Track your fridge inventory and auto-generate shopping lists</p><!-- Stats row -->
+     <div class="grid grid-cols-3 gap-3 mt-5">
+      <div class="rounded-xl p-3 text-center" style="background:rgba(59,130,246,0.12); border:1px solid rgba(59,130,246,0.2);">
+       <div id="stat-total" class="font-display text-xl font-bold" style="color:#60a5fa;">
+        0
+       </div>
+       <div class="text-xs" style="color:#94a3b8;">
+        Items
+       </div>
+      </div>
+      <div class="rounded-xl p-3 text-center" style="background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.2);">
+       <div id="stat-low" class="font-display text-xl font-bold" style="color:#f87171;">
+        0
+       </div>
+       <div id="el-low-stock-label" class="text-xs" style="color:#94a3b8;">
+        Running Low
+       </div>
+      </div>
+      <div class="rounded-xl p-3 text-center" style="background:rgba(34,197,94,0.1); border:1px solid rgba(34,197,94,0.2);">
+       <div id="stat-cart" class="font-display text-xl font-bold" style="color:#4ade80;">
+        0
+       </div>
+       <div class="text-xs" style="color:#94a3b8;">
+        To Buy
+       </div>
+      </div>
+     </div>
+    </div>
+   </header><!-- Tabs -->
+   <nav class="px-4 sm:px-8 mt-2" style="border-bottom:1px solid rgba(148,163,184,0.15);">
+    <div class="max-w-4xl mx-auto flex gap-6"><button class="tab-btn tab-active py-3 text-sm font-medium" data-tab="inventory" style="color:#60a5fa; border-color:#3b82f6;"> <span class="flex items-center gap-1.5"><i data-lucide="refrigerator" style="width:15px;height:15px;"></i> Inventory</span> </button> <button class="tab-btn py-3 text-sm font-medium" data-tab="shopping" style="color:#94a3b8; border-color:transparent;"> <span class="flex items-center gap-1.5"><i data-lucide="shopping-cart" style="width:15px;height:15px;"></i> <span id="el-shopping-tab-title">Shopping List</span></span> </button>
+    </div>
+   </nav><!-- Inventory Tab -->
+   <section id="tab-inventory" class="px-4 sm:px-8 py-5">
+    <div class="max-w-4xl mx-auto"><!-- Category filter -->
+     <div id="category-filters" class="flex gap-2 overflow-x-auto pb-3 mb-4 no-scrollbar"><button class="cat-filter-btn px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap" data-category="all" style="background:#3b82f6; color:#fff;">All</button>
+     </div>
+     <div id="inventory-list" class="grid gap-3 sm:grid-cols-2"></div>
+     <div id="inventory-empty" class="text-center py-16 hidden">
+      <div class="text-5xl mb-3">
+       🧊
+      </div>
+      <p class="font-display text-lg font-semibold" style="color:#e8f0fe;">Your fridge is empty</p>
+      <p class="text-sm mt-1" style="color:#64748b;">Tap "Add Item" to start tracking your food inventory</p>
+     </div>
+    </div>
+   </section><!-- Shopping Tab -->
+   <section id="tab-shopping" class="px-4 sm:px-8 py-5 hidden">
+    <div class="max-w-4xl mx-auto">
+     <div class="flex items-center justify-between mb-4">
+      <h2 id="el-shopping-title" class="font-display text-lg font-bold" style="color:#e8f0fe;">Shopping List</h2><button id="btn-auto-restock" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all" style="background:rgba(59,130,246,0.15); color:#60a5fa; border:1px solid rgba(59,130,246,0.3);"> <i data-lucide="refresh-cw" style="width:13px;height:13px;"></i> Auto-Restock Low Items </button>
+     </div>
+     <div id="shopping-list" class="grid gap-3"></div>
+     <div id="shopping-empty" class="text-center py-16 hidden">
+      <div class="text-5xl mb-3">
+       ✅
+      </div>
+      <p class="font-display text-lg font-semibold" style="color:#e8f0fe;">All stocked up!</p>
+      <p class="text-sm mt-1" style="color:#64748b;">Items running low will appear here automatically</p>
+     </div>
+    </div>
+   </section><!-- Add/Edit Modal -->
+   <div id="modal-overlay" class="fixed inset-0 modal-backdrop z-50 flex items-center justify-center p-4 hidden">
+    <div class="rounded-2xl w-full max-w-md p-6 fade-in" style="background:#1a2d4a; border:1px solid rgba(148,163,184,0.15);">
+     <div class="flex items-center justify-between mb-5">
+      <h3 id="modal-title" class="font-display text-lg font-bold" style="color:#e8f0fe;">Add Item</h3><button id="btn-modal-close" class="p-1 rounded-lg" style="color:#94a3b8;" onmouseover="this.style.color='#e8f0fe'" onmouseout="this.style.color='#94a3b8'"> <i data-lucide="x" style="width:20px;height:20px;"></i> </button>
+     </div>
+     <form id="item-form" class="space-y-4">
+      <div><label for="input-name" class="block text-xs font-medium mb-1.5" style="color:#94a3b8;">Item Name</label> <input id="input-name" type="text" required class="w-full px-3 py-2.5 rounded-lg text-sm outline-none focus:ring-2" style="background:#0f1a2e; color:#e8f0fe; border:1px solid rgba(148,163,184,0.2); --tw-ring-color:#3b82f6;" placeholder="e.g. Milk, Eggs, Chicken...">
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+       <div><label for="input-category" class="block text-xs font-medium mb-1.5" style="color:#94a3b8;">Category</label> <select id="input-category" class="w-full px-3 py-2.5 rounded-lg text-sm outline-none" style="background:#0f1a2e; color:#e8f0fe; border:1px solid rgba(148,163,184,0.2);"> <option value="Dairy">🥛 Dairy</option> <option value="Produce">🥬 Produce</option> <option value="Meat">🥩 Meat</option> <option value="Beverages">🧃 Beverages</option> <option value="Condiments">🫙 Condiments</option> <option value="Leftovers">🍱 Leftovers</option> <option value="Frozen">🧊 Frozen</option> <option value="Snacks">🍪 Snacks</option> <option value="Other">📦 Other</option> </select>
+       </div>
+       <div><label for="input-unit" class="block text-xs font-medium mb-1.5" style="color:#94a3b8;">Unit</label> <select id="input-unit" class="w-full px-3 py-2.5 rounded-lg text-sm outline-none" style="background:#0f1a2e; color:#e8f0fe; border:1px solid rgba(148,163,184,0.2);"> <option value="pcs">Pieces</option> <option value="L">Liters</option> <option value="kg">Kilograms</option> <option value="g">Grams</option> <option value="cups">Cups</option> <option value="packs">Packs</option> <option value="bottles">Bottles</option> </select>
+       </div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+       <div><label for="input-quantity" class="block text-xs font-medium mb-1.5" style="color:#94a3b8;">Current Qty</label> <input id="input-quantity" type="number" min="0" step="0.5" required class="w-full px-3 py-2.5 rounded-lg text-sm outline-none" style="background:#0f1a2e; color:#e8f0fe; border:1px solid rgba(148,163,184,0.2);" placeholder="0">
+       </div>
+       <div><label for="input-max" class="block text-xs font-medium mb-1.5" style="color:#94a3b8;">Full Stock Qty</label> <input id="input-max" type="number" min="1" step="0.5" required class="w-full px-3 py-2.5 rounded-lg text-sm outline-none" style="background:#0f1a2e; color:#e8f0fe; border:1px solid rgba(148,163,184,0.2);" placeholder="10">
+       </div>
+      </div>
+      <div><label for="input-expiry" class="block text-xs font-medium mb-1.5" style="color:#94a3b8;">Expiry Date (optional)</label> <input id="input-expiry" type="date" class="w-full px-3 py-2.5 rounded-lg text-sm outline-none" style="background:#0f1a2e; color:#e8f0fe; border:1px solid rgba(148,163,184,0.2);">
+      </div>
+      <div id="form-error" class="text-xs hidden rounded-lg p-2" style="color:#f87171; background:rgba(239,68,68,0.1);"></div><button type="submit" id="btn-submit" class="w-full py-3 rounded-xl font-medium text-sm transition-all" style="background:#3b82f6; color:#fff;"> Add to Fridge </button>
+     </form>
+    </div>
+   </div><!-- Delete Confirmation -->
+   <div id="delete-confirm" class="fixed inset-0 modal-backdrop z-50 flex items-center justify-center p-4 hidden">
+    <div class="rounded-2xl w-full max-w-sm p-6 fade-in text-center" style="background:#1a2d4a; border:1px solid rgba(148,163,184,0.15);">
+     <div class="text-4xl mb-3">
+      🗑️
+     </div>
+     <p class="font-display font-bold" style="color:#e8f0fe;">Remove this item?</p>
+     <p id="delete-item-name" class="text-sm mt-1 mb-5" style="color:#94a3b8;"></p>
+     <div class="flex gap-3"><button id="btn-cancel-delete" class="flex-1 py-2.5 rounded-xl text-sm font-medium" style="background:rgba(148,163,184,0.1); color:#94a3b8;">Cancel</button> <button id="btn-confirm-delete" class="flex-1 py-2.5 rounded-xl text-sm font-medium" style="background:#ef4444; color:#fff;">Remove</button>
+     </div>
+    </div>
+   </div><!-- Toast -->
+   <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 px-5 py-3 rounded-xl text-sm font-medium z-50 transition-all duration-300 opacity-0 translate-y-4 pointer-events-none" style="background:#1a2d4a; color:#e8f0fe; border:1px solid rgba(59,130,246,0.3); box-shadow:0 8px 32px rgba(0,0,0,0.3);"></div>
+  </div>
+  <script>
+const CATEGORIES = {
+  'Dairy': '🥛', 'Produce': '🥬', 'Meat': '🥩', 'Beverages': '🧃',
+  'Condiments': '🫙', 'Leftovers': '🍱', 'Frozen': '🧊', 'Snacks': '🍪', 'Other': '📦'
+};
+
+let allItems = [];
+let editingItem = null;
+let deletingItem = null;
+let activeCategory = 'all';
+let activeTab = 'inventory';
+
+// ─── Element SDK ───
+const defaultConfig = {
+  app_title: 'Fridge Stock Manager',
+  low_stock_label: 'Running Low',
+  shopping_list_title: 'Shopping List',
+  background_color: '#0f1a2e',
+  surface_color: '#1a2d4a',
+  text_color: '#e8f0fe',
+  primary_action_color: '#3b82f6',
+  secondary_action_color: '#94a3b8',
+  font_family: 'DM Sans',
+  font_size: 14
+};
+
+function applyConfig(config) {
+  const bg = config.background_color || defaultConfig.background_color;
+  const sf = config.surface_color || defaultConfig.surface_color;
+  const tx = config.text_color || defaultConfig.text_color;
+  const pa = config.primary_action_color || defaultConfig.primary_action_color;
+  const sa = config.secondary_action_color || defaultConfig.secondary_action_color;
+  const ff = config.font_family || defaultConfig.font_family;
+  const fs = config.font_size || defaultConfig.font_size;
+
+  document.getElementById('app').style.background = bg;
+  document.querySelector('header').style.background = `linear-gradient(135deg, ${bg} 0%, ${sf} 100%)`;
+
+  const title = document.getElementById('el-app-title');
+  title.textContent = config.app_title || defaultConfig.app_title;
+  title.style.color = tx;
+  title.style.fontSize = `${fs * 2}px`;
+
+  document.getElementById('el-summary').style.color = sa;
+  document.getElementById('el-low-stock-label').textContent = config.low_stock_label || defaultConfig.low_stock_label;
+  document.getElementById('el-low-stock-label').style.color = sa;
+
+  const shopTitle = config.shopping_list_title || defaultConfig.shopping_list_title;
+  document.getElementById('el-shopping-title').textContent = shopTitle;
+  document.getElementById('el-shopping-title').style.color = tx;
+  document.getElementById('el-shopping-tab-title').textContent = shopTitle;
+
+  document.getElementById('btn-add-item').style.background = pa;
+  document.getElementById('btn-submit').style.background = pa;
+
+  document.querySelectorAll('.stat-num, #stat-total').forEach(el => el.style.color = pa);
+  document.getElementById('stat-total').style.color = `${pa}`;
+
+  document.body.style.fontFamily = `${ff}, DM Sans, sans-serif`;
+  document.querySelectorAll('.font-display').forEach(el => {
+    el.style.fontFamily = `Fraunces, ${ff}, serif`;
+  });
+
+  // Re-render items with new colors
+  renderInventory();
+  renderShopping();
+}
+
+window.elementSdk.init({
+  defaultConfig,
+  onConfigChange: async (config) => applyConfig(config),
+  mapToCapabilities: (config) => ({
+    recolorables: [
+      { get: () => config.background_color || defaultConfig.background_color, set: (v) => { config.background_color = v; window.elementSdk.setConfig({ background_color: v }); } },
+      { get: () => config.surface_color || defaultConfig.surface_color, set: (v) => { config.surface_color = v; window.elementSdk.setConfig({ surface_color: v }); } },
+      { get: () => config.text_color || defaultConfig.text_color, set: (v) => { config.text_color = v; window.elementSdk.setConfig({ text_color: v }); } },
+      { get: () => config.primary_action_color || defaultConfig.primary_action_color, set: (v) => { config.primary_action_color = v; window.elementSdk.setConfig({ primary_action_color: v }); } },
+      { get: () => config.secondary_action_color || defaultConfig.secondary_action_color, set: (v) => { config.secondary_action_color = v; window.elementSdk.setConfig({ secondary_action_color: v }); } }
+    ],
+    borderables: [],
+    fontEditable: {
+      get: () => config.font_family || defaultConfig.font_family,
+      set: (v) => { config.font_family = v; window.elementSdk.setConfig({ font_family: v }); }
+    },
+    fontSizeable: {
+      get: () => config.font_size || defaultConfig.font_size,
+      set: (v) => { config.font_size = v; window.elementSdk.setConfig({ font_size: v }); }
+    }
+  }),
+  mapToEditPanelValues: (config) => new Map([
+    ['app_title', config.app_title || defaultConfig.app_title],
+    ['low_stock_label', config.low_stock_label || defaultConfig.low_stock_label],
+    ['shopping_list_title', config.shopping_list_title || defaultConfig.shopping_list_title]
+  ])
+});
+
+// ─── Data SDK ───
+const dataHandler = {
+  onDataChanged(data) {
+    allItems = data;
+    updateStats();
+    renderInventory();
+    renderShopping();
+    renderCategoryFilters();
+  }
+};
+
+(async () => {
+  const r = await window.dataSdk.init(dataHandler);
+  if (!r.isOk) showToast('Failed to connect to data store');
+})();
+
+// ─── Helpers ───
+function getConfig() { return window.elementSdk.config || defaultConfig; }
+function getColor(key) { return (getConfig()[key] || defaultConfig[key]); }
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.opacity = '1'; t.style.transform = 'translateX(-50%) translateY(0)';
+  setTimeout(() => { t.style.opacity = '0'; t.style.transform = 'translateX(-50%) translateY(16px)'; }, 2500);
+}
+
+function stockPercent(item) {
+  if (!item.max_quantity || item.max_quantity === 0) return 100;
+  return Math.min(100, Math.round((item.quantity / item.max_quantity) * 100));
+}
+
+function stockColor(pct) {
+  if (pct <= 25) return '#ef4444';
+  if (pct <= 50) return '#f59e0b';
+  return '#22c55e';
+}
+
+function isExpiringSoon(item) {
+  if (!item.expiry_date) return false;
+  const diff = new Date(item.expiry_date) - new Date();
+  return diff > 0 && diff < 3 * 86400000;
+}
+
+function isExpired(item) {
+  if (!item.expiry_date) return false;
+  return new Date(item.expiry_date) < new Date();
+}
+
+function isLowStock(item) { return stockPercent(item) <= 30; }
+
+// ─── Stats ───
+function updateStats() {
+  document.getElementById('stat-total').textContent = allItems.length;
+  document.getElementById('stat-low').textContent = allItems.filter(isLowStock).length;
+  document.getElementById('stat-cart').textContent = allItems.filter(i => i.on_shopping_list).length;
+}
+
+// ─── Category Filters ───
+function renderCategoryFilters() {
+  const container = document.getElementById('category-filters');
+  const cats = [...new Set(allItems.map(i => i.category))];
+  const pa = getColor('primary_action_color');
+  const sa = getColor('secondary_action_color');
+
+  let html = `<button class="cat-filter-btn px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap" data-category="all" style="background:${activeCategory === 'all' ? pa : 'rgba(148,163,184,0.1)'}; color:${activeCategory === 'all' ? '#fff' : sa};">All</button>`;
+  cats.forEach(cat => {
+    const active = activeCategory === cat;
+    html += `<button class="cat-filter-btn px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap" data-category="${cat}" style="background:${active ? pa : 'rgba(148,163,184,0.1)'}; color:${active ? '#fff' : sa};">${CATEGORIES[cat] || '📦'} ${cat}</button>`;
+  });
+  container.innerHTML = html;
+  lucide.createIcons({ attrs: { class: 'lucide-icon' }, nameAttr: 'data-lucide' });
+}
+
+// ─── Inventory Rendering ───
+function renderInventory() {
+  const container = document.getElementById('inventory-list');
+  const empty = document.getElementById('inventory-empty');
+  const sf = getColor('surface_color');
+  const tx = getColor('text_color');
+  const sa = getColor('secondary_action_color');
+  const pa = getColor('primary_action_color');
+
+  let filtered = allItems;
+  if (activeCategory !== 'all') filtered = filtered.filter(i => i.category === activeCategory);
+
+  if (filtered.length === 0) {
+    container.innerHTML = '';
+    empty.classList.remove('hidden');
+    empty.querySelector('p:first-of-type').style.color = tx;
+    return;
+  }
+  empty.classList.add('hidden');
+
+  const existingMap = new Map([...container.children].map(el => [el.dataset.id, el]));
+  const newIds = new Set(filtered.map(i => i.__backendId));
+
+  // Remove old
+  existingMap.forEach((el, id) => { if (!newIds.has(id)) el.remove(); });
+
+  filtered.forEach((item, idx) => {
+    const pct = stockPercent(item);
+    const sc = stockColor(pct);
+    const expired = isExpired(item);
+    const expiring = isExpiringSoon(item);
+    const emoji = CATEGORIES[item.category] || '📦';
+
+    let expiryBadge = '';
+    if (expired) expiryBadge = `<span class="px-2 py-0.5 rounded-full text-xs font-medium" st
